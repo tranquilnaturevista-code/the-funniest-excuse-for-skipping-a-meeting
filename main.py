@@ -6,7 +6,12 @@ Writes one hand-written excuse line to ``/output/entry.txt`` (or
 between runs. The joke is recursion: the excuse for missing a
 meeting is that you are already trapped in the meeting about that
 meeting — the pointless meeting reproduces itself, and you are
-its prisoner. Before writing, the program checks the line against
+its prisoner. The humor lands because everyone has sat in a
+pre-meeting that spawned a follow-up about the pre-meeting
+itself, a loop with no exit and no agenda. This program keeps
+the joke deterministic on purpose: one fixed line, no random
+pick, no template slot, so every run produces the same excuse.
+Before writing, the program checks the line against
 the competition gate — UTF-8 text of 1-200 characters, not only
 whitespace, all on one line — and refuses to write it unless the
 gate passes.
@@ -23,6 +28,11 @@ EXCUSE = (
 GATE_MIN = 1
 GATE_MAX = 200
 
+# The output filename is a constant so the write step and the
+# verification step below can never disagree about which file
+# holds the entry; both build their path from this one name.
+OUTPUT_FILENAME = "entry.txt"
+
 
 def entry_stats(text):
     """Return (characters, bytes) of `text` encoded as UTF-8."""
@@ -30,7 +40,12 @@ def entry_stats(text):
 
 
 def gate_problems(text):
-    """Return a list of every way `text` breaks the gate ([] = pass)."""
+    """Return a list of every way `text` breaks the gate ([] = pass).
+
+    The checks run in a fixed order — blank first, then length,
+    then line breaks — so the earliest failure is reported first
+    and a caller reading the list sees problems in that sequence.
+    """
     problems = []
     if not text.strip():
         problems.append("entry is blank or only whitespace")
@@ -55,13 +70,18 @@ def report(problems, where=""):
 
 
 def write_entry():
+    """Gate, write, and re-verify the excuse; 0 on success.
+
+    The write and the read-back both go through OUTPUT_FILENAME,
+    so the file verified on disk is exactly the file just written.
+    """
     problems = gate_problems(EXCUSE)
     if problems:
         return report(problems)
 
     out_dir = os.environ.get("OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
+    path = os.path.join(out_dir, OUTPUT_FILENAME)
     with open(path, "w", encoding="utf-8", newline="") as handle:
         handle.write(EXCUSE)
 
